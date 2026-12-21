@@ -131,8 +131,8 @@ def _refine_outlier_locally(
     plausible is found nearby — same fallback contract as the borrowed box
     itself already had, just with a real detection attempt first.
     """
-    from mver.calibration import detect_panel_region
-    from mver.calibration.panel_detection import erode_mask_to_fraction
+    from pipeline.calibration import detect_panel_region
+    from pipeline.calibration.panel_detection import erode_mask_to_fraction
 
     out = dict(fixed)
     for band, poly in fixed.items():
@@ -167,8 +167,8 @@ def _refine_outlier_locally(
 
 def _load_panel_timing(paths: dict[str, Any]) -> tuple[dict[str, np.ndarray], dict[str, PanelPolygon]]:
     """Load one timing's panel images + run detection. Empty dicts if no paths."""
-    from mver.calibration import detect_panel_region
-    from mver.calibration.panel_detection import erode_mask_to_fraction
+    from pipeline.calibration import detect_panel_region
+    from pipeline.calibration.panel_detection import erode_mask_to_fraction
 
     images: dict[str, np.ndarray] = {}
     polygons: dict[str, PanelPolygon] = {}
@@ -203,7 +203,7 @@ def band_albedo(csv_path: Path, cfg: dict[str, Any]) -> dict[str, float]:
     Raises whatever load_panel_albedo raises (missing file, wrong columns,
     a band with no samples) — callers show the reason to the user.
     """
-    from mver.calibration.panel_calibration import load_panel_albedo
+    from pipeline.calibration.panel_calibration import load_panel_albedo
 
     ranges = cfg["panel"]["band_wavelength_ranges"]
     return load_panel_albedo(Path(csv_path), {k: tuple(v) for k, v in ranges.items()})

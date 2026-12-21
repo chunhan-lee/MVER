@@ -155,6 +155,13 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--camera", choices=["auto", "dji_m3m", "micasense_altum"], default="auto",
+        help=(
+            "Camera of the raw images. 'auto' (default) reads it from the file names and the "
+            "EXIF Make of the first image of each date folder."
+        ),
+    )
+    parser.add_argument(
         "--no-sam2", action="store_true", dest="no_sam2",
         help=(
             "Disable YOLO-rotation v5 + SAM2 ML canopy segmentation. "
@@ -439,7 +446,7 @@ def _resolve_panel_for_date(
     Returns:
         PanelInfo with the candidates, the selection and the albedo CSV.
     """
-    from mver.calibration import panel_selection as ps
+    from pipeline.calibration import panel_selection as ps
 
     candidates, rejected = ps.discover_candidates(raw_dir)
 
@@ -614,7 +621,7 @@ def _group_captures_from_metadata(
     Returns:
         {capture_idx: {band_name: Path}}.
     """
-    from mver.metadata.parser import band_key_from_filename
+    from pipeline.metadata.parser import band_key_from_filename
 
     tif_files = sorted(raw_dir.glob("DJI_*_MS_*.TIF"))
     captures: dict[str, dict[str, Path]] = defaultdict(dict)
@@ -643,7 +650,7 @@ def _build_camera_params_for_capture(
     Returns:
         CameraParams frozen dataclass instance.
     """
-    from mver.plot_extraction import CameraParams, grid_yaw_deg
+    from pipeline.plot_extraction import CameraParams, grid_yaw_deg
 
     # Dewarp-corrected intrinsics (if available)
     principal_cx = row.get("dewarp_cx")
@@ -715,6 +722,13 @@ def _build_camera_params_for_capture(
 # Pipeline Step Implementations
 # ======================================================================
 
+def camera_backend(camera: Any):
+    """The backend module of a non-M3M camera (see ``pipeline.cameras``)."""
+    import importlib
+
+    return importlib.import_module(camera.module)
+
+
 def run_step_1(
     cfg: dict,
     raw_dir: Path,
@@ -732,7 +746,14 @@ def run_step_1(
     Returns:
         Metadata DataFrame (one row per capture).
     """
-    from mver.metadata.batch import extract_metadata
+    from pipeline.cameras import camera_for, set_active
+
+    camera = camera_for(cfg, raw_dir)
+    set_active(camera)
+    if camera.module:
+        return camera_backend(camera).step1(cfg, raw_dir, output_dir, progress)
+
+    from pipeline.metadata.batch import extract_metadata
 
     metadata_df = extract_metadata(
         raw_dir=raw_dir,
@@ -763,7 +784,7 @@ def _panel_irradiance_report(
         ``{band: {"panel", "flight_median", "ratio", "suspect"}}``; empty when
         nothing is selected or the candidate was never scored.
     """
-    from mver.calibration.panel_selection import IRRADIANCE_RATIO_MAX
+    from pipeline.calibration.panel_selection import IRRADIANCE_RATIO_MAX
 
     cap = panel_info.selected
     if cap is None or not cap.ratio:
@@ -872,12 +893,21 @@ def run_step_2(
             - reflectance_dict: {capture_idx: {band_name: float32 reflectance array}}
             - calib_coeffs: {band_name: PanelCalibResult} or None if no panel
     """
-    from mver.calibration import (
+    from pipeline.cameras import camera_for
+
+    camera = camera_for(cfg, raw_dir)
+    if camera.module:
+        return camera_backend(camera).step2(
+            cfg, metadata_df, raw_dir, panel_info, override_masks, timing_summary,
+            panel_dls_from_flight, irradiance_report,
+        )
+
+    from pipeline.calibration import (
         build_empirical_line_coeffs,
         calibrate_single_band,
     )
-    from mver.calibration.panel_calibration import PanelCalibResult
-    from mver.band_align import (
+    from pipeline.calibration.panel_calibration import PanelCalibResult
+    from pipeline.band_align import (
         align_capture_bands,
         check_alignment_quality,
     )
@@ -926,7 +956,7 @@ def run_step_2(
     captures = _group_captures_from_metadata(metadata_df, raw_dir)
 
     # Parse per-band metadata from the parsed capture structure
-    from mver.metadata.parser import parse_capture
+    from pipeline.metadata.parser import parse_capture
 
     band_names = list(cfg["sensor"]["bands"].keys())
     reflectance_dict: dict[str, dict[str, np.ndarray]] = {}
@@ -1145,7 +1175,7 @@ def run_step_3(
         Tuple of (retained_metadata_df, captures_gdf, retained_footprints,
         all_footprints).
     """
-    from mver.geolocation import (
+    from pipeline.geolocation import (
         batch_compute_footprints,
         build_capture_geodataframe,
         filter_captures_by_vza,
@@ -1229,7 +1259,7 @@ def run_step_4(
     Returns:
         Tuple of (plots_gdf, matches_df, assignment_df).
     """
-    from mver.plot_selection import (
+    from pipeline.plot_selection import (
         build_coverage_report,
         compute_spatial_matches,
         load_plot_boundaries,
@@ -1307,7 +1337,7 @@ def run_step_5_and_6(
         Tuple of (refl_b, refl_c, refl_d, all_extraction_results,
                   vi_b, vi_c, vi_d, vi_results).
     """
-    from mver.plot_extraction import (
+    from pipeline.plot_extraction import (
         CameraParams,
         extract_plot_crop,
         extract_plot_reflectance,
@@ -1319,17 +1349,17 @@ def run_step_5_and_6(
         build_output_d_weighted_average,
         save_plot_crop_png,
     )
-    from mver.plot_extraction.alignment_refine import refine_projected_polygon
-    from mver.plot_extraction.alignment_refine import (
+    from pipeline.plot_extraction.alignment_refine import refine_projected_polygon
+    from pipeline.plot_extraction.alignment_refine import (
         lock_polygon_to_canopy_from_ndvi,
         inset_polygon_by_distance,
     )
-    from mver.plot_extraction.extractor import (
+    from pipeline.plot_extraction.extractor import (
         PlotExtractionResult,
         _compute_ndvi,
         _create_vegetation_mask,
     )
-    from mver.vi_calculation import (
+    from pipeline.vi_calculation import (
         PlotVIResult,
         compute_vi_for_plot_pixels,
         aggregate_vi_stats,
@@ -1785,7 +1815,7 @@ def run_step_5_and_6(
 
             # Dead canopy detection: flag + schedule interpolation pass
             # old_refine_anchor = shapefile projection (post-rigid-refine, pre-SAM2)
-            from mver.plot_extraction.dead_canopy_interp import (
+            from pipeline.plot_extraction.dead_canopy_interp import (
                 DeadCanopyRecord,
                 is_dead_canopy,
                 collect_live_centroid,
@@ -1832,7 +1862,7 @@ def run_step_5_and_6(
 
         # Dead canopy interpolation pass (second pass for this capture)
         if cap_dead_records:
-            from mver.plot_extraction.dead_canopy_interp import (
+            from pipeline.plot_extraction.dead_canopy_interp import (
                 interpolate_dead_canopy,
                 apply_dead_canopy_extraction,
             )
@@ -1869,7 +1899,7 @@ def run_step_5_and_6(
                 )
 
         if cap_overlay_polys and bool(proc.get("enable_per_image_overlay", True)):
-            from mver.plot_extraction.per_image_overlay import draw_capture_overlay
+            from pipeline.plot_extraction.per_image_overlay import draw_capture_overlay
             overlay_dir = output_dir / "image_overlays"
             try:
                 draw_capture_overlay(
@@ -1996,7 +2026,7 @@ def run_step_7(
     Returns:
         Tuple of (image_qc_summary, plot_qc_summary).
     """
-    from mver.qc import (
+    from pipeline.qc import (
         evaluate_all_captures,
         build_image_qc_summary,
         evaluate_all_plots,
@@ -2131,7 +2161,7 @@ def run_step_8(
     Returns:
         Dict of output_name → file path.
     """
-    from mver.output import assemble_and_export_all
+    from pipeline.output import assemble_and_export_all
 
     out_cfg = cfg.get("output", {})
 
@@ -2182,6 +2212,7 @@ def run_pipeline_for_date(
     date_output_dir: Optional[Path] = None,
     raw_dir_override: Optional[Path] = None,
     panel_dls_from_flight: bool = False,
+    _height_scout: bool = False,
 ) -> dict[str, Any]:
     """Execute the pipeline for a single flight date.
 
@@ -2199,8 +2230,8 @@ def run_pipeline_for_date(
     Returns:
         Dict with pipeline results and intermediate data.
     """
-    from mver.output import PipelineRunLog
-    from mver.vi_calculation import load_custom_vis_from_csv
+    from pipeline.output import PipelineRunLog
+    from pipeline.vi_calculation import load_custom_vis_from_csv
 
     # Custom VIs authored via the UI's VI Catalog live only in indice_list.csv.
     # A UI-spawned worker process (pipeline_worker.py) starts with a fresh
@@ -2208,7 +2239,7 @@ def run_pipeline_for_date(
     # must be (re-)loaded here — the one place every entry point (CLI, UI
     # single-date, UI batch) routes through. Idempotent; never touches builtins.
     load_custom_vis_from_csv(
-        Path(cfg["paths"].get("indice_list_csv", "data/reference/indice_list.csv"))
+        Path(cfg["paths"].get("indice_list_csv", "pipeline/06_vi_calculation/indice_list.csv"))
     )
 
     raw_dir = raw_dir_override or _resolve_raw_dir(cfg, date_str)
@@ -2230,6 +2261,16 @@ def run_pipeline_for_date(
     if not raw_dir.exists():
         logger.error("Raw image directory not found: %s", raw_dir)
         return {"error": f"Raw directory not found: {raw_dir}"}
+
+    from pipeline.cameras import CameraDetectionError, camera_for, set_active
+
+    try:
+        camera = camera_for(cfg, raw_dir)
+    except CameraDetectionError as exc:
+        logger.error("%s", exc)
+        return {"error": str(exc)}
+    set_active(camera)
+    logger.info("  Camera     : %s", camera.label)
 
     if dry_run:
         panel_info = _resolve_panel_for_date(cfg, raw_dir)
@@ -2261,6 +2302,21 @@ def run_pipeline_for_date(
     # Pipeline state — intermediate results passed between steps
     state: dict[str, Any] = {}
 
+    # A camera without a height record measures the flight height with a first pass up to Step 6
+    if camera.module:
+        def _scout(folder: Path) -> None:
+            result = run_pipeline_for_date(
+                cfg, date_str, [s for s in steps if s <= 6], output_dir, no_figures=True,
+                selected_plot_ids=selected_plot_ids, use_ml_canopy=use_ml_canopy,
+                panel_capture=panel_capture, date_output_dir=folder, raw_dir_override=raw_dir,
+                panel_dls_from_flight=panel_dls_from_flight, _height_scout=True,
+            )
+            if "error" in result:
+                raise RuntimeError(f"flight-height pass failed: {result['error']}")
+
+        can_scout = (not _height_scout and use_ml_canopy and {1, 2, 5} <= set(steps))
+        camera_backend(camera).prepare(cfg, raw_dir, date_output_dir, _scout if can_scout else None)
+
     # ------------------------------------------------------------------
     # Step 1: Metadata extraction
     # ------------------------------------------------------------------
@@ -2268,7 +2324,7 @@ def run_pipeline_for_date(
         t0 = time.time()
         logger.info("[Step 1] %s", STEP_NAMES[1])
         try:
-            if metadata_df is not None and not metadata_df.empty:
+            if metadata_df is not None and not metadata_df.empty and not camera.module:
                 logger.info("Step 1: reusing metadata from preview (%d captures)",
                             len(metadata_df))
             else:
@@ -2289,7 +2345,7 @@ def run_pipeline_for_date(
     # ------------------------------------------------------------------
     if use_ml_canopy and "metadata_df" in state:
         try:
-            from mver.ml_canopy.flight_classify import classify_captures
+            from pipeline.ml_canopy.flight_classify import classify_captures
             _fcfg = cfg.get("flight", {})
             _classified = classify_captures(
                 state["metadata_df"],
@@ -2375,7 +2431,7 @@ def run_pipeline_for_date(
             if panel_override_masks:
                 state["panel_override_masks"] = dict(panel_override_masks)
 
-            if not panel_info.has_panel:
+            if not panel_info.has_panel and not camera.module:
                 run_log.add_warning(
                     "No panel images - reflectance correction skipped; "
                     "values are DLS-normalised relative reflectance only."
@@ -2505,7 +2561,7 @@ def run_pipeline_for_date(
         if use_ml_canopy:
             # --- ML canopy path: YOLO-rotation v5 + SAM2 box-prompt ---
             try:
-                from mver.ml_canopy.ml_step56 import run_ml_canopy_step_5_and_6
+                from pipeline.ml_canopy.ml_step56 import run_ml_canopy_step_5_and_6
                 (refl_b, refl_c, refl_d, all_results,
                  vi_b, vi_c, vi_d, vi_results,
                  ml_artifacts, analysis_md) = run_ml_canopy_step_5_and_6(
@@ -2634,12 +2690,12 @@ def run_pipeline_for_date(
     # ------------------------------------------------------------------
     # Visualization (default; suppressed by --no-figures)
     # ------------------------------------------------------------------
-    do_report = cfg.get('_report_flag_', True)
+    do_report = cfg.get('_report_flag_', True) and not _height_scout
     generate_figures = not no_figures
     if generate_figures and not dry_run:
         logger.info("[Visualize] Generating diagnostic figures...")
         try:
-            from mver.visualization import generate_all_figures
+            from pipeline.visualization import generate_all_figures
 
             # Resolve basemap path (smart per-date selection)
             basemap_path = _resolve_basemap(cfg, date_str)
@@ -2665,7 +2721,7 @@ def run_pipeline_for_date(
     if do_report and not dry_run:
         logger.info("[Report] Generating quality report...")
         try:
-            from mver.report import (
+            from pipeline.report import (
                 collect_report_data,
                 generate_quality_report,
             )
@@ -2695,6 +2751,9 @@ def run_pipeline_for_date(
             logger.info("Run log saved: %s", log_path)
         except Exception as exc:
             logger.warning("Run log save failed (non-fatal): %s", exc)
+
+    if camera.module and not _height_scout:
+        camera_backend(camera).finish(cfg, raw_dir, date_output_dir)
 
     logger.info("Pipeline completed for date %s", date_str)
     return state
@@ -2768,6 +2827,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     except (FileNotFoundError, ValueError) as exc:
         logger.error(str(exc))
         return 1
+
+    if args.camera != "auto":
+        cfg.setdefault("sensor", {})["camera"] = args.camera
 
     # Store config path for run log
     cfg["_config_path_"] = str(args.config)

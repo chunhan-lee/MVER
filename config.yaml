@@ -15,7 +15,7 @@ paths:
   #   {raw_images_dir}/{YYYY-MM-DD}/refl_panel/ in ANY sub-folder layout (folder names are
   #   ignored). Captures are grouped by timestamp into before_N / after_N / between_N and
   #   ONE is selected by how close its DLS irradiance is to the flight's
-  #   (mver/02_calibration/panel_selection.py).
+  #   (pipeline/02_calibration/panel_selection.py).
   # If no panel images at all, reflectance correction is skipped.
 
   # Shared panel albedo CSV (fallback when per-date CSV is absent)
@@ -28,7 +28,7 @@ paths:
   basemap_dir: "data/reference/basemap"
 
   # Vegetation index definitions (source of truth for formulas)
-  indice_list_csv: "data/reference/indice_list.csv"
+  indice_list_csv: "pipeline/06_vi_calculation/indice_list.csv"
 
   # Pipeline outputs
   output_dir: "results/pipeline_runs"
@@ -37,6 +37,10 @@ paths:
 # Flight & Sensor Parameters  (DJI M3M multispectral)
 # ----------------------------------------------------------
 sensor:
+  # Camera backend: auto (detected from file names + EXIF Make), dji_m3m or micasense_altum.
+  # --camera overrides this; an Altum run also needs the `altum:` block (config_altum_example.yaml).
+  camera: auto
+
   # Band names and their center wavelengths [nm]
   bands:
     Green:   560
@@ -184,7 +188,7 @@ output:
   gpkg_prefix: "results"
 
   # Include these vegetation indices in output -- the 25 of the manuscript's Table 2
-  # Source: data/reference/indice_list.csv (registry v3, 2026-09-25)
+  # Source: pipeline/06_vi_calculation/indice_list.csv (registry v3, 2026-09-25)
   # Bands available: Green (560nm), Red (650nm), RedEdge (730nm), NIR (860nm)
   vegetation_indices:
     # --- Difference ---
@@ -226,3 +230,11 @@ output:
     - pixel_count
     - vegetation_coverage
 
+
+# ----------------------------------------------------------
+# MicaSense Altum-PT backend (read only when the camera is an Altum; see config_altum_example.yaml)
+# ----------------------------------------------------------
+altum:
+  ground: baro_mver   # flight height from the barometer, refined by MVER's plot scale (a 2nd pass up to Step 6)
+  align: micasense    # ECC band alignment (about 90 min per flight); "translation" = phase correlation only
+  attitude: {yaw_sign: 1, yaw_offset: 0, pitch_sign: 1, roll_sign: -1, roll_first: false}   # Pix4D definition

@@ -64,7 +64,7 @@ class TestValidateFormula:
 
 class TestCompileFormula:
     def test_matches_known_vi_numerically(self) -> None:
-        from mver.vi_calculation.indices import compute_vi
+        from pipeline.vi_calculation.indices import compute_vi
 
         green, red, red_edge, nir = _rng_bands()
         f = compile_formula("(NIR - Red) / (NIR + Red)")

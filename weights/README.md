@@ -24,5 +24,5 @@ fine-tuned SAM2 decoder is needed.
 SHA-256 of `yolo26_canopy_best.pt`:
 `c17733f9a2798ddf4fb0e6391d4e9d52a2c8f2e017f84bcd1ed57c55f02d1da0`
 
-To train your own, see `mver/05_ml_canopy/canopy_segment/yolo26/README.md` and set
+To train your own, see `pipeline/05_ml_canopy/canopy_segment/yolo26/README.md` and set
 `processing.ml_yolo_weights` in the config.

@@ -13,7 +13,7 @@ from typing import Callable, Sequence
 
 import numpy as np
 
-from mver.vi_calculation.indices import _safe_divide
+from pipeline.vi_calculation.indices import _safe_divide
 
 logger = logging.getLogger(__name__)
 

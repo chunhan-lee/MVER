@@ -1,0 +1,243 @@
+# MVER config for a MicaSense Altum-PT: config.yaml with the sensor facts of the Altum and the `altum:` block.
+# Copy it, replace every "path/to" entry, run: python run_pipeline.py --config <copy> --camera micasense_altum
+
+# ----------------------------------------------------------
+# Paths  (relative to project root, or absolute)
+# ----------------------------------------------------------
+paths:
+  # Raw multispectral images folder (date-stamped)
+  raw_images_dir: "path/to/raw_images"   # {date}/000, {date}/001 ... card folders, panel frames included
+
+  # Reflectance panel images - found automatically per date: every TIF under
+  #   {raw_images_dir}/{YYYY-MM-DD}/refl_panel/ in ANY sub-folder layout (folder names are
+  #   ignored). Captures are grouped by timestamp into before_N / after_N / between_N and
+  #   ONE is selected by how close its DLS irradiance is to the flight's
+  #   (pipeline/02_calibration/panel_selection.py).
+  # If no panel images at all, reflectance correction is skipped.
+
+  # Shared panel albedo CSV (fallback when per-date CSV is absent)
+  panel_albedo_csv: "path/to/panel_albedo.csv"
+
+  # Plot boundary shapefile (no extension; code will add .shp)
+  shapefile: "path/to/plots_32632"   # needs ROW and COL fields, projected CRS in metres
+
+  # Basemap images for visualization (optional; false-colour NIR-Red-Green)
+  basemap_dir: ""
+
+  # Vegetation index definitions (source of truth for formulas)
+  indice_list_csv: "pipeline/06_vi_calculation/indice_list.csv"
+
+  # Pipeline outputs
+  output_dir: "results/altum"
+
+# ----------------------------------------------------------
+# Flight & Sensor Parameters  (DJI M3M multispectral)
+# ----------------------------------------------------------
+sensor:
+  # Camera backend: auto (detected from file names + EXIF Make), dji_m3m or micasense_altum.
+  # --camera overrides this; an Altum run also needs the `altum:` block (config_altum_example.yaml).
+  camera: micasense_altum
+
+  # Band names and their center wavelengths [nm]
+  bands:
+    Green:   560
+    Red:     668
+    RedEdge: 717
+    NIR:     842
+
+  image_width_px:  2064      # pixels
+  image_height_px: 1544      # pixels
+  pixel_size_um:   3.45      # µm
+  focal_length_mm: 7.8866    # mm  (NIR band, = 2285.9 px)
+  focal_length_px: 2285.9      # pixels (derived)
+  bit_depth:       16
+  black_level:     3847      # DN (16-bit)
+
+flight:
+  altitude_m:      23.5      # AGL [m], nominal (the real height comes from the altum: block)
+  gsd_cm_per_px:   1.03      # GSD @ 23.5 m [cm/px]
+  # In-line / turn-around classification (Step 2.5)
+  # line_heading_deg is auto-detected from GimbalYawDegree when omitted (null).
+  line_heading_deg: null
+  inline_angle_threshold_deg: 10.0   # max GimbalYaw deviation from heading [°]
+  min_stable_inline_run:      3      # min consecutive captures to keep a run as in-line
+
+# Coordinate Reference System
+# ----------------------------------------------------------
+crs:
+  epsg: 32632                # WGS84 / UTM Zone 32N
+
+# ----------------------------------------------------------
+# Processing Parameters
+# ----------------------------------------------------------
+processing:
+  # RTK quality filter
+  rtk_flag_required:    50   # 50 = Fixed solution (best)
+  surveying_mode_required: 1
+
+  # View zenith angle threshold for nadir image selection [degrees]
+  # This value is provisional and a sensitivity analysis should be conducted in the future.
+  vza_max_deg:          10.0 
+
+  # Plot boundary inward buffer [metres] (avoids edge contamination)
+  plot_buffer_m:        0.25
+
+  # Legacy flag (kept for compatibility).
+  # Current Step 5 geometry path uses canopy-lock / rigid-refine / direct-inset modes.
+  # This flag is no longer used by run_pipeline main extraction flow.
+  enable_visual_boundary_correction: true
+
+  # Geometry mode A:
+  # lock extraction polygon directly to false-color canopy contour.
+  # Shapefile is used as location/area prior only.
+  enable_false_color_canopy_lock: true
+
+  # Inward inset distance [m] after canopy lock. If omitted, plot_buffer_m is used.
+  canopy_inset_m: 0.25
+
+  # Geometry mode D (SAM2): deep-learning canopy lock with fine-tuned SAM2-tiny.
+  # SAM2 runs first; if it fails/is rejected, falls back to mode A (Otsu) if enabled.
+  # Requires torch + sam2 installed in the Python environment.
+  enable_sam2_canopy_lock: false
+  sam2_cfg: "configs/sam2.1/sam2.1_hiera_t.yaml"
+  sam2_base_checkpoint: "weights/sam2.1_hiera_tiny.pt"
+  sam2_device: "cpu"               # set to "cuda" if GPU is available
+  sam2_min_iou_with_prior: 0.10
+  sam2_max_area_ratio_vs_prior: 2.5
+  sam2_max_center_drift_ratio: 2.0
+
+  # Geometry mode B/C switch when canopy lock is disabled:
+  # true  -> mode B: projection -> rigid visual refine (rotation + translation) -> inset
+  # false -> mode C: projection -> inset (no visual refine)
+  enable_rigid_refine_when_canopy_off: true
+
+  # Method4: loose prior adjustment after canopy-lock (default enabled)
+  enable_method4_prior_adjustment: true
+  method4_center_drift_scale: 0.90
+  method4_center_prior_weight: 0.35
+  method4_area_min_ratio: 0.65
+  method4_area_max_ratio: 1.30
+
+  # Minimum fraction of plot area that must be covered by a capture
+  min_coverage_ratio:   0.80
+
+  # Vegetation masking (NDVI threshold)
+  ndvi_vegetation_threshold: 0.20
+
+  # Minimum number of valid vegetation pixels per plot
+  min_vegetation_pixels: 100
+
+  # Minimum vegetation coverage fraction per plot (warn if below)
+  min_vegetation_coverage: 0.3
+
+  # Reflectance out-of-range warning threshold (fraction of pixels)
+  reflectance_outlier_fraction: 0.05
+
+  # Band alignment quality threshold (NMI)
+  band_align_nmi_threshold: 0.85
+
+  # Parallelism — worker threads for CPU-bound capture loops (0 = os.cpu_count()//2)
+  n_workers: 4
+
+  # ML Canopy — model weight paths (relative to repo root; see weights/README.md)
+  ml_yolo_weights: "weights/yolo26_canopy_best.pt"
+  ml_sam2_base_checkpoint: "weights/sam2.1_hiera_tiny.pt"
+  # null = vanilla SAM2 decoder (default). The point-fine-tuned decoder
+  # (point-prompt fine-tuned, not shipped) gave no measurable gain under YOLO box prompts.
+  ml_sam2_point_checkpoint: null
+
+  # ML Canopy - detection threshold and label repair
+  ml_yolo_conf: 0.40                  # was 0.20; raised to suppress spurious edge detections
+  ml_label_unwrap: true               # repair partial label slips by unwrapping the per-capture column offset over the flight
+
+  # Vegetation index used to colour the diagnostic figures (violin + spatial map).
+  # Must be in output.vegetation_indices; defaults to NDVI (preserves prior behaviour).
+  diagnostic_vi: "NDVI"
+
+  # Post-hoc plot crop export — representative per-band/VI PNGs with SAM2 mask overlay
+  # (also settable via run_pipeline.py --export-crops/--crop-bands/--crop-vis/--only-crops)
+  export_plot_crops: false
+  export_plot_crops_bands: ["NIR", "Red", "RedEdge", "Green"]
+  export_plot_crops_vis: []           # e.g. ["NDVI", "GNDVI"]
+  export_plot_crops_alpha: 0.40       # SAM2 mask overlay transparency
+
+# ----------------------------------------------------------
+# Panel Albedo Integration
+# ----------------------------------------------------------
+panel:
+  # Wavelength range to average for each M3M band [nm]
+  # Uses panel_albedo.csv to compute band-integrated albedo
+  band_wavelength_ranges:
+    Green:   [546.5, 573.5]  # 560, FWHM 27 nm (Altum-PT)
+    Red:     [661, 675]      # 668, FWHM 14 nm
+    RedEdge: [711, 723]      # 717, FWHM 12 nm
+    NIR:     [813.5, 870.5]  # 842, FWHM 57 nm
+
+
+# ----------------------------------------------------------
+# Output Settings
+# ----------------------------------------------------------
+output:
+  # CSV output filename prefix
+  csv_prefix: "results"
+
+  # GeoPackage output filename prefix
+  gpkg_prefix: "results"
+
+  # Include these vegetation indices in output -- the 25 of the manuscript's Table 2
+  # Source: pipeline/06_vi_calculation/indice_list.csv (registry v3, 2026-09-25)
+  # Bands available: Green (560nm), Red (650nm), RedEdge (730nm), NIR (860nm)
+  vegetation_indices:
+    # --- Difference ---
+    - DVI         # NIR-Red
+    - WDVI        # NIR - 0.5*Red
+    - TVI         # 0.5*(120*(NIR-Green)-200*(Red-Green))
+    - MTVI        # 1.2*(1.2*(NIR-Green)-2.5*(Red-Green))
+    # --- Ratio ---
+    - RVI         # NIR/Red
+    - CIGreen     # (NIR/Green)-1
+    - CIRedEdge   # (NIR/RedEdge)-1
+    # --- Normalized ---
+    - NDVI        # (NIR-Red)/(NIR+Red)
+    - NDRE        # (NIR-RedEdge)/(NIR+RedEdge)
+    - GNDVI       # (NIR-Green)/(NIR+Green)
+    - GRVI        # (Green-Red)/(Green+Red)
+    - MTCI        # (NIR-RedEdge)/(RedEdge-Red)
+    - EVI2        # 2.5*(NIR-Red)/(NIR+2.4*Red+1)
+    - RDVI        # (NIR-Red)/sqrt(NIR+Red)
+    - TNDVI       # sqrt(((NIR-Red)/(NIR+Red))+0.5)
+    - WDRVI       # (0.1*NIR-Red)/(0.1*NIR+Red)
+    - PSRI        # (Red-Green)/RedEdge
+    - MTVI2       # 1.5*(1.2*(NIR-Green)-2.5*(Red-Green))/sqrt((2*NIR+1)^2-(6*NIR-5*sqrt(Red))-0.5)
+    # --- Soil-adjusted ---
+    - SAVI        # 1.5*(NIR-Red)/(NIR+Red+0.5)
+    - OSAVI       # 1.16*(NIR-Red)/(NIR+Red+0.16)
+    - MSAVI       # 0.5*(2*NIR+1-sqrt((2*NIR+1)^2-8*(NIR-Red)))
+    - NIRv        # NIR*NDVI
+    # --- Pigment ---
+    - MCARI       # ((RedEdge-Red)-0.2*(RedEdge-Green))*(RedEdge/Red)
+    - ARI1        # (1/Green)-(1/RedEdge)
+    - ARI2        # NIR*((1/Green)-(1/RedEdge))
+
+  # Aggregation statistics to compute per plot
+  aggregations:
+    - mean
+    - median
+    - std
+    - pixel_count
+    - vegetation_coverage
+
+# ----------------------------------------------------------
+# MicaSense Altum-PT backend (pipeline/cameras/micasense_altum). Validated on one trial (HAL 2026).
+# ----------------------------------------------------------
+altum:
+  panel_albedo_csv: "path/to/serial_data_RPxx.csv"   # wavelength, albedo of YOUR panel (required)
+  # Flight height above the plots. baro_mver = barometer, refined by MVER's own plot scale (first pass
+  # up to Step 6, doubles the run time). Alternatives: ground_m: 24.0   or   ground_dem: "path/to/dem.tif".
+  ground: baro_mver
+  # Band alignment: micasense = ECC per band pair (about 90 min per flight, 8 workers), translation = phase correlation (minutes).
+  align: micasense
+  # Optional: reuse the homographies and panel slopes of an earlier run (altum_calibration.json in its date folder)
+  # alignment_json: "results/altum/2026-06-25/altum_calibration.json"
+  # Pix4D definition of the XMP Camera:Yaw/Pitch/Roll
+  attitude: {yaw_sign: 1, yaw_offset: 0, pitch_sign: 1, roll_sign: -1, roll_first: false}

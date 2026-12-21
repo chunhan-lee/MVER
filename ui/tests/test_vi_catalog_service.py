@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from mver.vi_calculation.indices import VI_REGISTRY, compute_all_vi, compute_vi
+from pipeline.vi_calculation.indices import VI_REGISTRY, compute_all_vi, compute_vi
 from ui.services.formula_eval import FormulaError
 from ui.services.vi_catalog_service import (
     add_custom_vi,
@@ -191,7 +191,7 @@ def test_register_custom_vis_makes_compute_vi_work(csv_path: Path) -> None:
 
 
 def test_compute_all_vi_skips_custom_vi_that_raises(caplog) -> None:
-    from mver.vi_calculation.indices import register_vi
+    from pipeline.vi_calculation.indices import register_vi
 
     @register_vi("__RAISING_CUSTOM__")
     def _raising(green, red, red_edge, nir):

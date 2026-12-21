@@ -5,7 +5,8 @@ extracts vegetation indices directly from raw multispectral drone-based aerial i
 on structure-from-motion (SfM) reconstruction processing.
 
 MVER extracts plot-level reflectance and vegetation indices (VIs) directly from the raw
-images of a DJI Mavic 3 Multispectral (M3M). It needs no SfM step, no orthomosaic and no
+images of a DJI Mavic 3 Multispectral (M3M). A MicaSense Altum-PT is supported through a second camera
+backend (see [Cameras](#cameras)). It needs no SfM step, no orthomosaic and no
 ground control points. Each plot is located in every raw image by its position in the planned
 plot lattice (YOLO26 detection, lattice assignment) and its canopy is segmented with SAM2
 (box prompt). Reflectance comes from the reflectance panel (empirical line) and the DLS
@@ -20,30 +21,32 @@ This repository holds the pipeline version described in the manuscript:
 | Path | Content |
 |---|---|
 | `run_pipeline.py` | Command line entry point (Steps 1 to 8) |
-| `config.yaml` | Default configuration (HAL 2025 site facts) |
-| `mver/01_metadata` | EXIF/XMP parsing of the raw TIFs |
-| `mver/02_calibration` | Radiometric calibration: vignette, dewarp, band alignment, DLS, reflectance panel detection and selection |
-| `mver/03_geolocation` | Image footprints on the ground, VZA filter |
-| `mver/04_plot_selection` | Plot to capture matching |
-| `mver/05_ml_canopy` | Default plot extraction: YOLO26, lattice assignment, label unwrapping, SAM2 |
-| `mver/05_plot_extraction` | Camera model and geometry helpers (also the geometry-only fallback, `--no-sam2`) |
-| `mver/06_vi_calculation` | The 25 VIs of the manuscript (Table 2) |
-| `mver/07_qc`, `08_output`, `09_report` | Quality control, output tables, HTML quality report |
-| `mver/05_ml_canopy/canopy_segment/yolo26` | Scripts to retrain the detector (data preparation, augmentation, training) |
+| `config.yaml` | Default configuration (HAL 2025 site facts, M3M) |
+| `config_altum_example.yaml` | The same configuration with the sensor facts of the Altum-PT and the `altum:` block. Replace the `path/to` entries |
+| `pipeline/01_metadata` | EXIF/XMP parsing of the raw TIFs |
+| `pipeline/02_calibration` | Radiometric calibration: vignette, dewarp, band alignment, DLS, reflectance panel detection and selection |
+| `pipeline/03_geolocation` | Image footprints on the ground, VZA filter |
+| `pipeline/04_plot_selection` | Plot to capture matching |
+| `pipeline/05_ml_canopy` | Default plot extraction: YOLO26, lattice assignment, label unwrapping, SAM2 |
+| `pipeline/05_plot_extraction` | Camera model and geometry helpers (also the geometry-only fallback, `--no-sam2`) |
+| `pipeline/cameras` | Camera detection and the camera backends. The M3M is the core of the pipeline, `micasense_altum` supplies Step 1, Step 2 and the flight height for the Altum-PT |
+| `pipeline/06_vi_calculation` | The 25 VIs of the manuscript (Table 2) |
+| `pipeline/07_qc`, `08_output`, `09_report` | Quality control, output tables, HTML quality report |
+| `pipeline/05_ml_canopy/canopy_segment/yolo26` | Scripts to retrain the detector (data preparation, augmentation, training) |
 | `run_ui.py`, `ui/` | Graphical interface (NiceGUI): pick a date folder, review the metadata and the reflectance panel, set the run options, start the run and watch the progress. `ui/services` has the headless logic, `ui/views` the screens |
 | `weights/` | The YOLO26 detector. SAM2 is downloaded separately (see `weights/README.md`) |
-| `scripts/pipeline_verify/verify_assignment_lattice.py` | Ground-truth-free checks of the plot assignment (grid drift, leave-one-out) |
+| `pipeline/05_ml_canopy/verify_assignment_lattice.py` | Ground-truth-free checks of the plot assignment (grid drift, leave-one-out) |
 
-The numbered stage folders cannot be imported by Python as they are. `mver/__init__.py`
-loads them under clean aliases (`mver.calibration`, `mver.ml_canopy`, and so on).
+The numbered stage folders cannot be imported by Python as they are. `pipeline/__init__.py`
+loads them under clean aliases (`pipeline.calibration`, `pipeline.ml_canopy`, and so on).
 Run everything from the repository root.
 
 ### Where the Supplement algorithms live
 
 | Supplement | Code |
 |---|---|
-| Algorithm S1 (panel detection, consensus, panel capture choice) | `mver/02_calibration/panel_detection.py`, `panel_selection.py`, `capture_calibration.py` |
-| Algorithm S2 (ICP, consensus, assignment, label unwrapping) | `mver/05_ml_canopy/_yolo_v5_core.py`, `_yolo_v5_pipeline.py`, `_label_unwrap.py` |
+| Algorithm S1 (panel detection, consensus, panel capture choice) | `pipeline/02_calibration/panel_detection.py`, `panel_selection.py`, `capture_calibration.py` |
+| Algorithm S2 (ICP, consensus, assignment, label unwrapping) | `pipeline/05_ml_canopy/_yolo_v5_core.py`, `_yolo_v5_pipeline.py`, `_label_unwrap.py` |
 | Table S2 (parameters) | Constants at the top of `_yolo_v5_core.py` and `_label_unwrap.py`, and the `ml_*` keys in `config.yaml` |
 
 ## Installation
@@ -113,10 +116,36 @@ python run_pipeline.py --date 20250506 --no-sam2
 ```
 
 `python run_pipeline.py --help` lists all options (`--steps`, `--plot-ids`, `--panel-capture`,
-`--panel-dls-from-flight`, `--export-crops`, `--no-figures`, `--no-report`, `--all-dates`).
+`--panel-dls-from-flight`, `--camera`, `--export-crops`, `--no-figures`, `--no-report`, `--all-dates`).
 
 Steps: 1 metadata, 2 radiometric calibration, 3 geolocation and filtering, 4 plot selection,
 5 plot extraction and masking, 6 VI calculation, 7 quality control, 8 output assembly.
+
+### Cameras
+
+The camera of a date folder is detected from its files, DJI M3M `DJI_<timestamp>_<n>_MS_<band>.TIF` or
+MicaSense `IMG_<n>_<band>.tif` (in the folder or in card sub-folders such as `000`, `001`), and confirmed by the
+EXIF Make of the first image. A folder with both kinds, or a Make that contradicts the file names, stops the run.
+`--camera dji_m3m|micasense_altum` or `sensor.camera` in the config sets it by hand. The log, the UI review
+page and the run folder show which camera was used. From Step 3 on the pipeline is the same for both.
+
+The M3M is the camera MVER was developed and validated on. The Altum-PT backend is **validated on one trial
+(HAL 2026)**. Its differences:
+
+- Reflectance comes from MicaSense's radiometric model. The panel is a frame shot on the ground (no position fix),
+  chosen by the same rule as for the M3M, the DLS reading closest to the flight. Give the panel albedo as
+  `altum.panel_albedo_csv` (or a `serial_data_*.csv` next to the images).
+- The files carry no height above the plots. `altum.ground: baro_mver` takes it from the barometer and
+  refines it with the plot scale of a first pass up to Step 6 (the run takes about twice as long).
+  `altum.ground_m` or `altum.ground_dem` set it directly.
+- Bands are aligned with MicaSense's ECC code (`altum.align: micasense`, about 90 min per flight on 8
+  workers). `altum.alignment_json` reuses the homographies of an earlier run (`altum_calibration.json` in
+  its date folder), which skips this step. `altum.align: translation` is a fast phase correlation.
+- The attitude tags follow Pix4D's definition (`altum.attitude`). The UI needs no panel box for this camera.
+
+```bash
+python run_pipeline.py --config config_altum_example.yaml --date 20260625
+```
 
 ### Graphical interface
 
@@ -148,7 +177,7 @@ Everything for one flight is written to `<output_dir>/<YYYY-MM-DD>/`:
 | `figures/`, quality report (HTML) | Diagnostic figures and quality report (the report is skipped with `--no-report`) |
 
 Each result table holds the four band reflectances and the 25 VIs. The VI definitions are in
-`data/reference/indice_list.csv` and in `mver/06_vi_calculation/indices.py`. A test
+`pipeline/06_vi_calculation/indice_list.csv` and in `pipeline/06_vi_calculation/indices.py`. A test
 (`test_csv_and_config_match_registry`) keeps the two and `config.yaml` consistent. Extra VIs can
 be added to the CSV as formulas of `Green`, `Red`, `RedEdge` and `NIR`.
 
@@ -159,13 +188,13 @@ pip install -r requirements.txt pytest
 python -m pytest
 ```
 
-About 90 tests are skipped when the real raw data they check against is not available.
+About 85 tests are skipped when the real raw data they check against is not available.
 
 ## Retraining the detector
 
 The YOLO26 detector was fine-tuned on 150 labelled images (80 for training, expanded 10 times by
 offline augmentation, 20 for validation and 50 for testing). The scripts are in
-`mver/05_ml_canopy/canopy_segment/yolo26/` (see the README there). The labelled
+`pipeline/05_ml_canopy/canopy_segment/yolo26/` (see the README there). The labelled
 images are not part of this repository.
 
 ## License

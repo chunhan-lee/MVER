@@ -46,13 +46,13 @@ pdf = ["weasyprint>=60"]
 ui = ["nicegui>=2.0", "pywebview>=5.0"]
 
 # The numbered stage folders (01_metadata ...) are loaded through importlib aliases in
-# mver/__init__.py and are not valid package names. Run the pipeline from the repo
+# pipeline/__init__.py and are not valid package names. Run the pipeline from the repo
 # root (python run_pipeline.py ...), not from a site-packages install.
 [tool.setuptools]
-packages = ["mver"]
+packages = ["pipeline"]
 
 [tool.pytest.ini_options]
-testpaths = ["mver/tests", "ui/tests"]
+testpaths = ["pipeline/tests", "ui/tests"]
 markers = [
     "slow: marks tests as slow (deselect with '-m \"not slow\"')",
 ]

@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from nicegui import run, ui
 
-from ui.services.metadata_summary import build_metadata_summary
+from ui.services.metadata_summary import build_metadata_summary, panel_status
 from ui.services.panel_override import load_override
 from ui.services import pipeline_runner
 from ui.services.config import results_root
@@ -28,7 +28,7 @@ def build_preview_cache(cfg, di, cb=None) -> dict:
     Only the selected panel capture is decoded and detected; every candidate
     is scored from its XMP header alone (see pipeline_runner.load_preview).
     """
-    from mver.calibration.panel_selection import _capture_times
+    from pipeline.calibration.panel_selection import _capture_times
 
     metadata_df, panel_info, panel_data, albedo_csv = pipeline_runner.load_preview(
         cfg, di, cb)
@@ -70,7 +70,7 @@ def _default_key(panel_info, flight_times) -> str:
     Must pass flight_times, or the tiebreak differs from the one
     _resolve_panel_for_date ran and the star lands on the wrong button.
     """
-    from mver.calibration.panel_selection import pick_default
+    from pipeline.calibration.panel_selection import pick_default
 
     best = pick_default(list(getattr(panel_info, "candidates", ()) or ()),
                         flight_times)
@@ -187,7 +187,7 @@ def render_review(ctx, on_next, on_back=None, next_label="Next") -> None:
                         "Camera": m.camera, "Location": m.location,
                         "Altitude (m)": f"{m.altitude_m:.1f}",
                         "Bands": ", ".join(m.bands), "Captures": m.n_captures,
-                        "Panel available": "yes" if di.panel_available else "no",
+                        "Panel available": panel_status(m, di),
                     }.items():
                         ui.label(f"{k}: {v}").classes("text-sm")
                 # Map and DLS chart side by side; stacked on a narrow window.
@@ -196,8 +196,9 @@ def render_review(ctx, on_next, on_back=None, next_label="Next") -> None:
                         render_review_map(m.flight_path, ctx.shapefile)
                     with ui.column().classes("flex-1 min-w-[420px] gap-1"):
                         render_dls_chart(ctx.metadata_df, ctx.panel_info)
-                        _render_capture_buttons()
-                        ui.label(candidate_caption(ctx.panel_info))                             .classes("text-sm text-muted")
+                        if m.camera_id == "dji_m3m":   # other cameras pick their panel in Step 2
+                            _render_capture_buttons()
+                            ui.label(candidate_caption(ctx.panel_info))                                 .classes("text-sm text-muted")
             if ctx.panel_info.rejected:
                 ui.label("Panel files skipped: "
                          + "; ".join(ctx.panel_info.rejected))                     .classes("text-sm text-orange-700")
@@ -205,6 +206,9 @@ def render_review(ctx, on_next, on_back=None, next_label="Next") -> None:
                 ui.label("Calibration panel — drag the four corners to fit the panel")                     .classes("font-bold")
                 ui.label(_albedo_line(ctx.cfg, ctx.albedo_csv)).classes("text-sm text-muted")
                 render_panel_editor(ctx)
+            elif m.camera_id != "dji_m3m":
+                ui.label("Calibration panel: " + panel_status(m, di) + ". No box to adjust.") \
+                    .classes("text-sm text-muted")
             with ui.row().classes("gap-2 mt-2"):
                 if on_back is not None:
                     ui.button("Back", on_click=lambda: on_back()).props("outline color=primary")

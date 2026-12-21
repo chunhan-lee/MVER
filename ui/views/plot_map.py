@@ -58,7 +58,7 @@ def _plot_rings(shapefile: Path | str | None) -> list[list[list[float]]]:
     try:
         # Reuse the pipeline's loader: it accepts the extension-less config path
         # as well as a picked .shp, and normalises the CRS.
-        from mver.plot_selection import load_plot_boundaries
+        from pipeline.plot_selection import load_plot_boundaries
 
         gdf = load_plot_boundaries(shapefile).to_crs("EPSG:4326")
     except Exception as exc:  # noqa: BLE001 — a bad shapefile must not kill review

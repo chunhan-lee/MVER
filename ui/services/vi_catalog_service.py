@@ -5,7 +5,7 @@ import csv
 import logging
 from pathlib import Path
 
-from mver.vi_calculation.indices import BUILTIN_VI_NAMES, VI_REGISTRY, register_vi
+from pipeline.vi_calculation.indices import BUILTIN_VI_NAMES, VI_REGISTRY, register_vi
 
 from ui.services.formula_eval import FormulaError, compile_formula, validate_formula
 from ui.state.models import VICatalogEntry
@@ -13,7 +13,7 @@ from ui.state.models import VICatalogEntry
 logger = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_CSV_PATH = ROOT / "data" / "reference" / "indice_list.csv"
+DEFAULT_CSV_PATH = ROOT / "pipeline" / "06_vi_calculation" / "indice_list.csv"
 
 _FIELDNAMES = ["Index", "Description", "Formula", "Reference"]
 _BANDS = ("Green", "Red", "RedEdge", "NIR")
@@ -127,6 +127,6 @@ def remove_vi(name: str, csv_path: Path = DEFAULT_CSV_PATH) -> None:
 
 def register_custom_vis(csv_path: Path = DEFAULT_CSV_PATH) -> None:
     """At startup: register every custom (non-builtin) CSV formula into VI_REGISTRY."""
-    from mver.vi_calculation.indices import load_custom_vis_from_csv
+    from pipeline.vi_calculation.indices import load_custom_vis_from_csv
 
     load_custom_vis_from_csv(csv_path)

@@ -8,6 +8,7 @@ from pathlib import Path
 from nicegui import run, ui
 
 from ui.services import pipeline_runner
+from ui.services.metadata_summary import panel_status
 from ui.services.config import results_root
 from ui.services.panel_override import save_override
 from ui.state import DateReviewItem, PanelOverride, RunConfiguration
@@ -72,7 +73,7 @@ def render_run_monitor(ctx, on_back=None) -> None:
                     "Camera": m.camera, "Location": m.location,
                     "Altitude (m)": f"{m.altitude_m:.1f}",
                     "Bands": ", ".join(m.bands), "Captures": m.n_captures,
-                    "Panel available": "yes" if di.panel_available else "no",
+                    "Panel available": panel_status(m, di),
                 }.items():
                     ui.label(f"{k}: {v}").classes("text-sm")
 

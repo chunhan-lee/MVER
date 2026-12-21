@@ -37,6 +37,7 @@ class MetadataSummary:
     flight_path: tuple[tuple[float, float], ...]  # ordered (lon, lat)
     bands: tuple[str, ...]
     n_captures: int
+    camera_id: str = "dji_m3m"   # pipeline.cameras name; the review page differs by camera
 
 
 @dataclass(frozen=True)

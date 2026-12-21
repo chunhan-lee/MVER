@@ -11,6 +11,13 @@ from ui.state import MetadataSummary
 logger = logging.getLogger(__name__)
 
 
+def panel_status(summary: MetadataSummary, date_item: Any) -> str:
+    """The review pages' "Panel available" line: a non-M3M camera picks its own panel in Step 2."""
+    if summary.camera_id != "dji_m3m":
+        return "chosen automatically in Step 2 (ground frames)"
+    return "yes" if date_item.panel_available else "no"
+
+
 def build_metadata_summary(metadata_df: pd.DataFrame, cfg: dict[str, Any]) -> MetadataSummary:
     """Summarize flight/camera metadata for display (no pipeline execution)."""
     lat = metadata_df.get("GpsLatitude")
@@ -31,9 +38,12 @@ def build_metadata_summary(metadata_df: pd.DataFrame, cfg: dict[str, Any]) -> Me
     bands = tuple(cfg.get("sensor", {}).get("bands", {}).keys()) or (
         "Green", "Red", "RedEdge", "NIR")
 
+    from pipeline.cameras import active_camera
+
+    camera = active_camera()   # set by Step 1 (run_step_1 detects it from the folder)
     return MetadataSummary(
-        # ponytail: DJI M3M metadata has no camera-model tag; the sensor is fixed.
-        camera=str(cfg.get("sensor", {}).get("name", "DJI Mavic 3M")),
+        camera=camera.label,
+        camera_id=camera.name,
         location=location,
         altitude_m=float(alt.median()) if alt is not None and alt.notna().any() else 0.0,
         flight_path=flight_path,
