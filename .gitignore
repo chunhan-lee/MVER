@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+build/
+dist/
+.venv/
+venv/
+
+# Model weights: only the small YOLO26 detector is tracked; SAM2 is downloaded (see weights/README.md)
+weights/*.pt
+!weights/yolo26_canopy_best.pt
+
+# Data and outputs never go into git
+data/raw_images*/
+data/shapefiles/
+data/reference/basemap/
+results/
+logs/
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

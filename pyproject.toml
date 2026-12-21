@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mver"
+version = "1.0.0"
+description = "MVER: SfM-free plot-level reflectance and vegetation indices from raw DJI Mavic 3 Multispectral images"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [
+    {name = "Chun-Han Lee"},
+]
+keywords = ["remote-sensing", "multispectral", "dji-m3m", "vegetation-indices", "phenotyping"]
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: GIS",
+    "Topic :: Scientific/Engineering :: Image Processing",
+]
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "rasterio>=1.3",
+    "opencv-python>=4.8",
+    "tifffile>=2023.4",
+    "Pillow>=10.0",
+    "exifread>=3.0",
+    "lxml>=4.9",
+    "geopandas>=0.14",
+    "shapely>=2.0",
+    "pyproj>=3.5",
+    "pandas>=2.0",
+    "PyYAML>=6.0",
+    "matplotlib>=3.7",
+    "ultralytics>=8.3",
+    "torch>=2.0",
+    "sam2>=1.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4", "pytest-cov>=4.1"]
+pdf = ["weasyprint>=60"]
+
+# The numbered stage folders (01_metadata ...) are loaded through importlib aliases in
+# mver/__init__.py and are not valid package names. Run the pipeline from the repo
+# root (python run_pipeline.py ...), not from a site-packages install.
+[tool.setuptools]
+packages = ["mver"]
+
+[tool.pytest.ini_options]
+testpaths = ["mver/tests", "ui/tests"]
+markers = [
+    "slow: marks tests as slow (deselect with '-m \"not slow\"')",
+]

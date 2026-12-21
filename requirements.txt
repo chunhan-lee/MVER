@@ -1,0 +1,44 @@
+# MVER (Multispectral Vegetation Index Extractor from Raw images)
+# Python >= 3.10 recommended
+#
+# Keep in sync with [project.dependencies] in pyproject.toml.
+
+# Core numerics
+numpy>=1.24
+scipy>=1.10
+rasterio>=1.3
+
+# Image processing
+opencv-python>=4.8
+tifffile>=2023.4
+Pillow>=10.0
+
+# EXIF / XMP metadata parsing
+exifread>=3.0
+lxml>=4.9
+
+# Geospatial
+geopandas>=0.14
+shapely>=2.0
+pyproj>=3.5
+
+# Data handling
+pandas>=2.0
+PyYAML>=6.0
+
+# Visualisation
+matplotlib>=3.7
+
+# ML canopy path (default: run_pipeline.py use_ml_canopy=True)
+ultralytics>=8.3
+torch>=2.0
+# NOTE: PyPI "sam2" is a community republish of Meta's SAM 2 (matches .conda env);
+# official alternative: pip install git+https://github.com/facebookresearch/sam2.git
+sam2>=1.1
+
+# Optional: PDF export of quality report (09_report/report_builder.py)
+# weasyprint>=60
+
+# Testing
+pytest>=7.4
+pytest-cov>=4.1
