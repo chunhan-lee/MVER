@@ -30,7 +30,7 @@ This repository holds the pipeline version described in the manuscript:
 | `mver/06_vi_calculation` | The 25 VIs of the manuscript (Table 2) |
 | `mver/07_qc`, `08_output`, `09_report` | Quality control, output tables, HTML quality report |
 | `mver/05_ml_canopy/canopy_segment/yolo26` | Scripts to retrain the detector (data preparation, augmentation, training) |
-| `ui/` | Only the headless helpers that `run_pipeline.py` imports (VI formula evaluation, panel override file). The graphical interface is not part of this repository |
+| `run_ui.py`, `ui/` | Graphical interface (NiceGUI): pick a date folder, review the metadata and the reflectance panel, set the run options, start the run and watch the progress. `ui/services` has the headless logic, `ui/views` the screens |
 | `weights/` | The YOLO26 detector. SAM2 is downloaded separately (see `weights/README.md`) |
 | `scripts/pipeline_verify/verify_assignment_lattice.py` | Ground-truth-free checks of the plot assignment (grid drift, leave-one-out) |
 
@@ -61,6 +61,12 @@ The `sam2` package on PyPI is a community republish of Meta's SAM 2. The officia
 alternative is `pip install git+https://github.com/facebookresearch/sam2.git`.
 
 Then place the model weights as described in `weights/README.md`.
+
+The graphical interface needs two more packages (`pywebview` gives the native window, it is not needed with `--web`):
+
+```bash
+pip install nicegui pywebview
+```
 
 ## Input data
 
@@ -111,6 +117,20 @@ python run_pipeline.py --date 20250506 --no-sam2
 
 Steps: 1 metadata, 2 radiometric calibration, 3 geolocation and filtering, 4 plot selection,
 5 plot extraction and masking, 6 VI calculation, 7 quality control, 8 output assembly.
+
+### Graphical interface
+
+```bash
+python run_ui.py            # native desktop window
+python run_ui.py --web      # browser tab instead
+```
+
+Select a date folder, or the parent folder of several dates for a batch. Check the metadata, confirm the
+reflectance panel of each date, choose the options and start the run. The interface runs the same steps as
+`run_pipeline.py` and writes the same outputs. A batch run also writes combined Output B, C and D tables
+at the batch root. The satellite basemap of the review map comes from an online tile source. Without a
+network, the flight path and the plot boundaries are still drawn, and a georeferenced GeoTIFF can be set as
+the basemap under Settings. Machine-specific settings are kept in `ui/.ui_settings.json`, which is not tracked.
 
 ## Outputs
 

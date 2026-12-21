@@ -26,3 +26,6 @@ logs/
 Thumbs.db
 .vscode/
 .idea/
+
+# UI machine-specific settings
+ui/.ui_settings.json
