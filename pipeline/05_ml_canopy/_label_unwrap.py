@@ -4,18 +4,18 @@ Why this exists
 ---------------
 The plot lattice is periodic along the column axis, so one capture cannot tell
 "offset +0.5 pitch" from "offset -0.5 pitch": both fit the detections equally well and
-differ only by a whole column label. On BBG 2026 the offset between the global-consensus
+differ only by a whole column label. On a long strip the offset between the global-consensus
 lattice and the detections drifts smoothly along the flight (+0.5 pitch at the strip
 ends, about 0 in the middle), so the capture where it crosses +-0.5 gets a partial slip:
 the per-capture ICP compresses the lattice scale (0.885 against 0.98), the nodes beyond
 the half-way column land on their neighbour's detection, and every label from there on
-is one too high (2026-06-08 capture 0002: C5 labelled C6, up to C10).
+is one too high (e.g. C5 labelled C6, up to C10).
 
 The offset is a *phase* in units of one column pitch. Two consecutive captures see the
 same columns and their offsets differ by far less than half a pitch, so the integer part
 is recovered by chaining the phase over the capture sequence, as in interferometric phase
 unwrapping. No ortho or SfM is needed: the neighbouring captures are the anchor. On
-2026-06-08 the unwrapped offsets reproduce the ones measured against back-projection.
+the flights checked the unwrapped offsets reproduce the ones measured against back-projection.
 
 The lattice pitch of the global consensus is also a few percent short (the RTK altitude is
 not the camera's), which smears the phase across a capture's columns; one flight-wide
@@ -24,7 +24,7 @@ pitch correction `delta` (fraction of a pitch per column) removes that.
 Ambiguous steps
 ---------------
 The chaining assumes the offset moves by far less than half a pitch between two captures. On a
-flight with two directions (Altum HAL 2026-06-25) it steps by 0.4-0.7 pitch at every turn, so a
+flight with two directions it steps by 0.4-0.7 pitch at every turn, so a
 whole block of captures got one column added to its labels (46 % of plot-captures in a
 neighbouring cell). A chain is now cut, and the next capture starts a new one, when the headings
 differ by more than `MAX_HEADING_DEG`, when the two captures share no column, or when the step
@@ -207,7 +207,7 @@ def repair_label_slips(
         asg, pred = _final_assignment(res.cache.nodes, res.cache.all_anns, R_new, t_new,
                                       res.cache.width, res.cache.height)
         # Per plot, not per detection: a plot moved onto a detection the old result left
-        # unused is a relabelling too (SIL 2026-06-09 capture 0005 changed two plots, but
+        # unused is a relabelling too (one capture changed two plots, but
         # only one of their detections had an old label, so a per-detection count saw 1).
         old = {p.plot_id: (round(an.centroid_col), round(an.centroid_row)) for an, p, _ in res.assignments}
         n_diff = sum(old.get(p.plot_id, (round(an.centroid_col), round(an.centroid_row)))

@@ -22,10 +22,10 @@ def test_date_folder_beats_raw_root(tmp_path: Path) -> None:
 
 
 def test_raw_root_serial_data(tmp_path: Path) -> None:
-    root = tmp_path / "BBG 2026" / "raw"
-    (root / "2026-05-26").mkdir(parents=True)
+    root = tmp_path / "dataset" / "raw"
+    (root / "2025-05-26").mkdir(parents=True)
     serial = _touch(root / "serial_data_RP06-2545005-OB.csv")
-    assert find_nearest_albedo(root / "2026-05-26") == serial
+    assert find_nearest_albedo(root / "2025-05-26") == serial
 
 
 def test_does_not_climb_past_raw_root(tmp_path: Path) -> None:

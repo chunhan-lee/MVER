@@ -27,7 +27,7 @@ _FLIGHT = ["DJI_20260416145831_0001", "DJI_20260416145950_0024"]
 
 
 def test_sequence_number_collision_is_two_captures(tmp_path):
-    """2026-04-16 really has an 0003 in each ground mission — grouping on the
+    """A real date had an 0003 in each ground mission — grouping on the
     sequence number alone would fuse them into one bogus 8-file capture."""
     raw = _make(tmp_path, {
         "DJI_20260416143418_0003": list(_BANDS),

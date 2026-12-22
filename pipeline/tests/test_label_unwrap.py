@@ -58,7 +58,7 @@ def test_chain_is_cut_at_a_turn_with_a_half_pitch_step(monkeypatch):
 
 
 def test_relabel_onto_an_unused_detection_counts(monkeypatch):
-    """SIL 2026-06-09 capture 0005: plots C2, C1 sat on detections b, c and the true
+    """One capture: plots C2, C1 sat on detections b, c and the true
     C2 detection a was unused. The unwrapped lattice puts C2 on a and C1 on b; only b
     had an old label, so a per-detection count saw 1 change and kept the wrong result."""
     det = {k: SimpleNamespace(centroid_col=x, centroid_row=0.0) for k, x in (("a", 0.0), ("b", 80.0), ("c", 160.0))}

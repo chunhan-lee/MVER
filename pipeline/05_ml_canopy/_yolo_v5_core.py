@@ -166,7 +166,7 @@ def _svd_procrustes(
 
     Scale is part of the fit, not an extra: the GPS→pixel projection carries a
     residual scale error (altitude, terrain, intrinsics), and a rotation-only
-    fit leaves it as a gradient across the frame. On the 2026 grid (1.5 m plot
+    fit leaves it as a gradient across the frame. On a grid (1.5 m plot
     pitch = 81 px, assignment gate 40 px) that gradient put the frame-edge
     plots right on the gate, which is where the off-by-one mislabels appeared.
     """
@@ -266,11 +266,11 @@ def _icp_grid_align(
     Truncated boxes are left out of the fit (they stay assignable afterwards). A
     box cut short by a plot gap or the frame has its centroid pulled toward its
     surviving half, and the one isotropic scale absorbs that by shrinking the
-    whole lattice: BBG 2026-07-09 capture 0024 had three half-width boxes in
+    whole lattice: one capture had three half-width boxes in
     row 1 (85 px off along the row), scale 0.917 against 0.971 next door, and
     the squeezed column pitch put row 1's last plots one column off. Safety A's
-    drift stayed at 0.41 < 0.5, and a scale gate cannot help, because HAL
-    captures 0063-0073 genuinely sit at 0.90-0.93.
+    drift stayed at 0.41 < 0.5, and a scale gate cannot help, because some
+    captures genuinely sit at 0.90-0.93.
     """
     if len(interior_anns) > MIN_MATCHES:
         area = np.array([(a.bbox[2] - a.bbox[0]) * (a.bbox[3] - a.bbox[1]) for a in interior_anns])
@@ -343,7 +343,7 @@ def _assign_or_skip(cost: np.ndarray, skip_cost: float) -> tuple[np.ndarray, np.
     `cost` holds 1e6 where a pair is outside the gate. Plain Hungarian must give every
     node a partner, so a node whose own detection is missing (cut by the interior
     filter, or not detected) takes its neighbour's, that one takes the next, and the
-    whole row shifts a column (SIL 2026-06-09 capture 0005: R17 C3-C1 one column off,
+    whole row shifts a column (seen once: R17 C3-C1 one column off,
     which then tilted the pinned-origin ICP by 2.3 deg). Letting a node go unmatched
     for the price of the gate makes that chain cost more than the one missing pair.
     Returns (row, col) index arrays of the real, in-gate pairs only.
@@ -403,7 +403,7 @@ def _predict_node_centres(
     """Refine every node centre by per-row and per-column line regression.
 
     One global similarity cannot describe the node positions better than about
-    0.25 cell (measured p90 over 2356 assignments on 2026-05-15, and that is for
+    0.25 cell (measured p90 over 2356 assignments of one flight, and that is for
     fully-visible plots): lens-distortion residual, terrain relief and
     perspective are simply not affine. Each grid row and each grid column is
     still a straight, evenly-spaced line in the image, so fitting those lines to

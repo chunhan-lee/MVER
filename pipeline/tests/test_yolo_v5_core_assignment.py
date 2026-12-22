@@ -161,7 +161,7 @@ class TestPinnedOrigin:
 
 
     def test_missing_detection_does_not_shift_its_row(self):
-        """SIL 2026-06-09 capture 0005: the interior filter dropped one plot's
+        """One capture: the interior filter dropped one plot's
         detection near the end of a row. Plain Hungarian then paired that node and
         the two after it with the next column over (each +1 pitch, inside the
         full-pitch ICP gate), and those three levered the pinned fit 2.3 deg."""
@@ -180,7 +180,7 @@ class TestPinnedOrigin:
 
 
 class TestPartialBoxes:
-    """BBG 2026-07-09 capture 0024: truncated boxes have their centroid pulled
+    """One capture: truncated boxes have their centroid pulled
     toward the rest of the grid, and the one isotropic scale absorbs it by
     shrinking the whole lattice (0.917), squeezing the column pitch."""
 

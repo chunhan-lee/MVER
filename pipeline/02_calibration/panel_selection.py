@@ -1,13 +1,13 @@
 """Discover reflectance-panel captures and pick the one to calibrate with.
 
 Panel images live loose under ``<raw_dir>/refl_panel/`` — folder names are
-ignored, because they lie: BBG 2026-05-26's panel sat in ``after/`` but its
-timestamp is two minutes *before* the flight. before / after / between comes
+ignored, because they lie: a panel can sit in ``after/`` yet its
+timestamp can be two minutes *before* the flight. before / after / between comes
 from the capture timestamp against the flight's first and last capture.
 
 Selection is always a single capture, never an average of two: averaging a
 panel shot under different illumination silently biases every reflectance
-(2026-04-16's before/after average understated reflectance ~9 %). The default
+(one before/after average understated reflectance ~9 %). The default
 is the capture whose DLS irradiance sits closest to the flight's, ranked by
 the *worst* band — with no averaging downstream, one bad band is one ruined
 band and nothing dilutes it.
@@ -38,8 +38,8 @@ _NAME_RE = re.compile(r"^DJI_(\d{14})_(\d+)$")
 #: Panel/flight irradiance ratio beyond which a capture is called unusable.
 IRRADIANCE_RATIO_MAX = 3.0
 #: Score difference below which two candidates are indistinguishable and the
-#: one closest in time to the flight wins (2026-04-16's five "after" captures
-#: score 0.104–0.127, i.e. within measurement noise of each other).
+#: one closest in time to the flight wins (five "after" captures of one flight
+#: scored 0.104–0.127, i.e. within measurement noise of each other).
 TIE_SCORE_MARGIN = 0.05
 
 
@@ -49,7 +49,7 @@ class PanelCapture:
 
     key: str
     """Filename prefix before ``_MS_`` — the stable identifier, e.g.
-    ``DJI_20260416150345_0005``. Sequence numbers alone collide: 2026-04-16
+    ``DJI_20250506113620_0005``. Sequence numbers alone collide: one date
     has an ``0003`` in each of two ground missions."""
     label: str
     """``before_1`` / ``after_3`` / ``between_1`` — numbered in time order."""
@@ -189,8 +189,8 @@ def pick_default(
 ) -> PanelCapture | None:
     """Best candidate: lowest score, ties broken by closeness to the flight.
 
-    Within :data:`TIE_SCORE_MARGIN` the scores are noise (2026-04-16's five
-    after-flight captures span 0.104–0.127 yet differ by 2 % in irradiance),
+    Within :data:`TIE_SCORE_MARGIN` the scores are noise (five
+    after-flight captures of one flight span 0.104–0.127 yet differ by 2 % in irradiance),
     and the only physically meaningful tiebreak left is which capture was
     taken nearest the flight — the closest illumination conditions.
 

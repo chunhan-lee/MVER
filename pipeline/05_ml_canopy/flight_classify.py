@@ -176,7 +176,7 @@ def classify_captures(
             f"found: {list(metadata_df.columns)}"
         )
 
-    # a camera with a body-fixed mount (Altum) records the airframe heading in xmp_yaw
+    # a camera with a body-fixed mount records the airframe heading in xmp_yaw
     yaw_col = "xmp_yaw" if "xmp_yaw" in metadata_df.columns else "GimbalYawDegree"
     yaws: list[float] = [float(v) for v in metadata_df[yaw_col]]
 

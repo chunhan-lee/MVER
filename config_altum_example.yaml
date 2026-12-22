@@ -238,6 +238,6 @@ altum:
   # Band alignment: micasense = ECC per band pair (about 90 min per flight, 8 workers), translation = phase correlation (minutes).
   align: micasense
   # Optional: reuse the homographies and panel slopes of an earlier run (altum_calibration.json in its date folder)
-  # alignment_json: "results/altum/2026-06-25/altum_calibration.json"
+  # alignment_json: "path/to/altum_calibration.json"
   # Pix4D definition of the XMP Camera:Yaw/Pitch/Roll
   attitude: {yaw_sign: 1, yaw_offset: 0, pitch_sign: 1, roll_sign: -1, roll_first: false}

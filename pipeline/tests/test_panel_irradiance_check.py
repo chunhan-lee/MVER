@@ -1,4 +1,4 @@
-"""Panel-vs-flight DLS irradiance comparison (BBG 2026-05-26 failure).
+"""Panel-vs-flight DLS irradiance comparison (shadowed-DLS failure).
 
 The panel capture that day read 317 W/m2/nm in Green against a flight median
 of 19297, which silently scaled every Green reflectance down ~61x.
@@ -41,7 +41,7 @@ def _report(caplog, ratio=1.0, scored=True):
 
 
 def test_flags_shadowed_dls(caplog):
-    """BBG 2026-05-26: the panel read 317 against a flight median of 19250."""
+    """A shadowed panel read 317 against a flight median of 19250."""
     report, log = _report(caplog, ratio=19250.0 / 317.3)
     assert "DLS irradiance mismatch" in log
     assert report["Green"]["suspect"] == 1.0

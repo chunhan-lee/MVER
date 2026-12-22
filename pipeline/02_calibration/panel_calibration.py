@@ -419,7 +419,7 @@ def build_empirical_line_coeffs(
 
     One capture, never an average of two: before and after are shot under
     different illumination, so averaging their slopes biases every reflectance
-    by however much the sky moved (2026-04-16's before/after average
+    by however much the sky moved (one before/after average
     understated reflectance ~9 %). Which capture to use is decided upstream by
     ``panel_selection.pick_default`` or by the user.
 

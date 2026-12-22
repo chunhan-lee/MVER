@@ -45,8 +45,8 @@ logger = logging.getLogger(__name__)
 _OOR_WARN_FRACTION: float = 0.05
 
 # A stalled sensor readout leaves rows at DN 0 or scrambled. The black level is
-# 3200, so a healthy pixel never reads below _DEAD_DN: no such pixel exists in the
-# 3600 HAL 2025 images or in any undamaged BBG 2026 image. The DLS step clips these
+# 3200, so a healthy pixel never reads below _DEAD_DN: no such pixel exists in an
+# undamaged image. The DLS step clips these
 # pixels to reflectance 0, which the range check accepts, so a dead row in Green,
 # Red or RedEdge would otherwise enter the plot means. The grow covers the rows at
 # the edge of a run that hold fewer dark pixels than the fraction.

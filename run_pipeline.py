@@ -402,8 +402,8 @@ def find_nearest_albedo(raw_dir: Path) -> Optional[Path]:
 
     Looks in the date folder, then the raw root one level up, and stops there:
     any higher could reach a sibling dataset's panel. Before this, a single
-    tool-level UI setting served every dataset, and HAL 2025 ran with the BBG
-    2026 panel's albedo (2026-09-25, ~6 % low in every band, invisible in NDVI).
+    tool-level UI setting served every dataset, so one dataset ran with another
+    dataset's panel albedo (~6 % low in every band, invisible in NDVI).
 
     Raises:
         ValueError: more than one candidate in the same folder -- ambiguous,
@@ -776,7 +776,7 @@ def _panel_irradiance_report(
     irradiance, so a bad reading there (sensor shadowed, covered, or still
     settling on the ground) rescales every plot's reflectance by
     ``E_flight / E_panel`` per band -- silently, because the panel DN itself
-    still looks perfectly normal. On BBG 2026-05-26 every panel capture read
+    still looks perfectly normal. In one case every panel capture read
     ~317 W/m2/nm in Green against a flight median of 19297, and every
     reflectance came out ~60x too low with all QC flags green.
 

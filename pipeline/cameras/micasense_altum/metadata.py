@@ -27,7 +27,7 @@ class Attitude:
 
     ``R = R_nadir(yaw_sign*yaw + yaw_offset) @ Rx(pitch_sign*pitch) @ Ry(roll_sign*roll)``
     (or Ry before Rx with ``roll_first``).  The tags are in Pix4D's ``Camera`` namespace and the
-    defaults are Pix4D's published definition (see ``test_altum.py``); the
+    defaults are Pix4D's published definition (see ``test_cameras.py``); the
     attitude was cross-checked against SfM camera poses.
     """
 
